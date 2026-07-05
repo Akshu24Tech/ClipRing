@@ -37,13 +37,15 @@ Plus a small **capped ring** keeps your last few clips so a stray selection does
 
 Copy-on-select fires on a **drag-select** or a **double/triple-click**. A plain single click never copies.
 
-### The live badge
+### The live badge (auto-hiding)
 
-A small always-on-top card (bottom-right) shows the state so you're never guessing:
+A small status card that **stays hidden off the right edge** so it never clutters your screen, and slides in only when you need it — like a mobile edge panel:
 
+- **Shove your cursor to the bottom-right edge** → it slides in. Move away → it slides back out.
+- **Flashes in briefly on every action** — arm/disarm, each **✓ copied**, each **▸ pasted 2/4** — then auto-hides.
 - **○ OFF** (dim) → **● ARMED** (glowing green) when on.
-- Flashes **✓ copied** on each auto-copy and **▸ pasted 2/4** on each cycle-paste.
-- **Drag the card** anywhere to reposition it.
+
+Prefer it always visible? Set `AUTO_HIDE := false` at the top of the script and it stays pinned (and becomes drag-to-move).
 
 Right-click the tray icon to arm/disarm, clear the ring, show/hide the badge, or exit.
 
@@ -56,6 +58,7 @@ Right-click the tray icon to arm/disarm, clear the ring, show/hide the badge, or
 | `ACTIVATE_KEY` | The arm/disarm hotkey. Default `"^!c"` (Ctrl+Alt+C). Symbols: `^`=Ctrl `+`=Shift `!`=Alt `#`=Win. E.g. `"^+F9"`, `"!q"` (Alt+Q). |
 | `USE_CAPSLOCK_DOUBLETAP` | Set `true` to arm by **double-tapping CapsLock** instead (single press stays normal Caps Lock). Ignores `ACTIVATE_KEY` when on. |
 | `PASTE_KEY` | The cycle-paste hotkey. Default `"^+v"` (Ctrl+Shift+V). |
+| `AUTO_HIDE` | `true` (default) = badge hides off the right edge, peek by moving the cursor there. `false` = pinned bottom-right, drag-to-move. |
 | `MAXITEMS` | How many recent clips the ring keeps (default `4`; set `1` for pure single-slot). |
 | `C_BG`, `C_ARMED`, … | Badge colors — reskin it however you like. |
 

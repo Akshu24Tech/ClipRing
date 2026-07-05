@@ -12,6 +12,11 @@
 global MAXITEMS := 4       ; how many recent clips the ring keeps (oldest auto-dropped)
 global DRAG_PX  := 4       ; min drag distance (px) to count as a selection
 
+; Auto-hide badge: it slides off the right edge and stays hidden while you work.
+; Shove the cursor to the bottom-right edge of the screen to peek it back in.
+; It also flashes in briefly on each arm/copy/paste. Set false to pin it always-visible.
+global AUTO_HIDE := true
+
 ; >>> ACTIVATION KEY — change this one line to whatever you like <<<
 ;   Symbols:  ^ = Ctrl   + = Shift   ! = Alt   # = Win
 ;   Examples:  "^Space" = Ctrl+Space      "#c" = Win+C      "^+F9" = Ctrl+Shift+F9
@@ -42,6 +47,8 @@ global cycleIdx   := 0
 global lastClick  := 0
 global clickCount := 0
 global cHead := 0, cStatus := 0, cHint := 0
+global badgeW := 0, badgeH := 0, badgeY := 0, shownX := 0, hiddenX := 0
+global isShown := false, sliding := false, holdUntil := 0
 
 BuildBadge()
 Redraw()
@@ -87,12 +94,68 @@ BuildBadge() {
 
     gBadge.SetFont("s6", "Segoe UI")
     cHint := gBadge.Add("Text", "c" C_HINT " w140 y+7",
-        ArmLabel() " arm · Shift read`n" PrettyKey(PASTE_KEY) " cycle · drag to move")
+        ArmLabel() " arm · Shift read`n" PrettyKey(PASTE_KEY) " cycle · " (AUTO_HIDE ? "edge to peek" : "drag to move"))
 
     gBadge.Show("AutoSize NoActivate Hide")
-    gBadge.GetPos(, , &w, &h)
-    gBadge.Show(Format("x{} y{} NoActivate", A_ScreenWidth - w - 20, A_ScreenHeight - h - 50))
-    try WinSetTransparent(205, gBadge)   ; more see-through; raise toward 255 for solid
+    gBadge.GetPos(, , &badgeW, &badgeH)
+    try WinSetTransparent(215, gBadge)   ; see-through; raise toward 255 for solid
+    badgeY  := A_ScreenHeight - badgeH - 50
+    shownX  := A_ScreenWidth - badgeW - 16
+    hiddenX := A_ScreenWidth + 4            ; parked fully off the right edge
+    if AUTO_HIDE {
+        gBadge.Show(Format("x{} y{} NoActivate", hiddenX, badgeY))
+        isShown := false
+        SetTimer(EdgePeek, 150)             ; poll cursor to reveal/hide
+    } else {
+        gBadge.Show(Format("x{} y{} NoActivate", shownX, badgeY))
+        isShown := true
+    }
+}
+
+; slide the badge in when the cursor hits the bottom-right edge, out when it leaves
+EdgePeek() {
+    global isShown, sliding, shownX, hiddenX, badgeY, badgeH, holdUntil
+    if sliding
+        return
+    CoordMode("Mouse", "Screen")
+    MouseGetPos(&mx, &my)
+    reveal := (mx >= A_ScreenWidth - 3) && (my >= badgeY - 12)          ; cursor jammed to right edge, low
+    over   := isShown && (mx >= shownX - 8) && (my >= badgeY - 8) && (my <= badgeY + badgeH + 8)
+    if (reveal || over || A_TickCount < holdUntil) {
+        if !isShown
+            SlideTo(shownX)
+    } else if isShown {
+        SlideTo(hiddenX)
+    }
+}
+
+SlideTo(targetX) {
+    global gBadge, isShown, sliding, shownX, badgeY
+    sliding := true
+    gBadge.GetPos(&cx)
+    step := (targetX > cx) ? 70 : -70
+    x := cx
+    loop {
+        x += step
+        if ((step > 0 && x >= targetX) || (step < 0 && x <= targetX)) {
+            gBadge.Move(targetX, badgeY)
+            break
+        }
+        gBadge.Move(x, badgeY)
+        Sleep(6)
+    }
+    isShown := (targetX = shownX)
+    sliding := false
+}
+
+; briefly reveal the badge on an action (arm/copy/paste), then let it auto-hide
+PeekReveal(ms := 1300) {
+    global AUTO_HIDE, holdUntil, isShown, shownX, sliding
+    if !AUTO_HIDE
+        return
+    holdUntil := A_TickCount + ms
+    if (!isShown && !sliding)
+        SlideTo(shownX)
 }
 
 Redraw(*) {
@@ -160,6 +223,7 @@ DoCopy() {
 
     PushRing(text)
     Flash("✓  copied", C_ARMED)
+    PeekReveal(1000)
     SetTimer(() => Redraw(), -900)
 }
 
@@ -186,6 +250,7 @@ CyclePaste() {
     ClipWait(0.3)
     SendEvent("^v")
     Flash("▸  pasted " cycleIdx "/" ring.Length, C_NEW)
+    PeekReveal(1000)
     SetTimer(() => Redraw(), -900)
     cycleIdx--
     if (cycleIdx < 1)
@@ -200,6 +265,7 @@ ToggleArmed() {
     armed := !armed
     UpdateTray()
     Redraw()
+    PeekReveal()          ; flash the badge in so you see the state change
 }
 
 ; double-tap CapsLock to arm (single press stays normal Caps Lock)
@@ -252,8 +318,9 @@ IsPasswordFocused() {
     }
 }
 
-; ---- make the badge draggable by clicking anywhere on it ----
-OnMessage(0x201, DragBadge)
+; ---- make the badge draggable by clicking anywhere on it (only when pinned) ----
+if !AUTO_HIDE
+    OnMessage(0x201, DragBadge)
 DragBadge(wParam, lParam, msg, hwnd) {
     global gBadge
     if !IsObject(gBadge)
